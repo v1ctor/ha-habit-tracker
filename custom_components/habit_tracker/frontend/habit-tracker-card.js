@@ -51,6 +51,24 @@ const htFill = (color, n, goal) => {
   const [r, g, b] = htRgb(color);
   return `rgba(${r},${g},${b},${[0, 0.3, 0.5, 0.75, 1][level]})`;
 };
+// How a week (Monday to Sunday) did against the target.
+// Weekly target: total presses against the goal. Daily target: days that met the goal, out of 7.
+const htWeek = (habit, monday, goal, period) => {
+  let total = 0;
+  let met = 0;
+  for (let i = 0; i < 7; i++) {
+    const n = (habit.days && habit.days[htKey(htAddDays(monday, i))]) || 0;
+    total += n;
+    if (n >= goal) met += 1;
+  }
+  const ratio = period === 'week' ? Math.min(1, total / goal) : met / 7;
+  return { total, ratio, complete: ratio >= 1 };
+};
+const htWeekFill = (color, ratio) => {
+  if (ratio <= 0) return '';
+  const [r, g, b] = htRgb(color);
+  return `rgba(${r},${g},${b},${ratio >= 1 ? 1 : (0.15 + 0.35 * ratio).toFixed(2)})`;
+};
 const htErr = (e) => (e && (e.message || (e.body && e.body.message))) || String(e);
 const htNorm = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -183,6 +201,15 @@ class HabitTrackerCard extends HTMLElement {
 
   get _goal() {
     return Math.max(1, Number(this._config.goal) || 1);
+  }
+
+  get _period() {
+    return this._config.period === 'week' ? 'week' : 'day';
+  }
+
+  // Target used to colour a single day. With a weekly target any press fills the day.
+  get _dayGoal() {
+    return this._period === 'week' ? 1 : this._goal;
   }
 
   get _limit() {
@@ -347,7 +374,8 @@ class HabitTrackerCard extends HTMLElement {
         .today { color: var(--secondary-text-color); font-size: 0.85em; margin: -6px 0 12px; }
         .err { color: var(--error-color); font-size: 0.85em; margin-top: 8px; }
         .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; max-width: 320px; margin: 0 auto; }
-        .grid.month { gap: 4px; max-width: 260px; }
+        .grid.month { gap: 4px; max-width: 290px; grid-template-columns: repeat(7, 1fr) 0.7fr; }
+        .wk { align-self: center; height: 62%; border-radius: 999px; background: var(--divider-color, rgba(127,127,127,0.2)); display: flex; align-items: center; justify-content: center; font-size: 0.7em; font-weight: 600; color: var(--primary-text-color); }
         .dow { text-align: center; font-size: 0.7em; color: var(--secondary-text-color); }
         .cell { aspect-ratio: 1; border-radius: 22%; background: var(--divider-color, rgba(127,127,127,0.2)); display: flex; align-items: center; justify-content: center; font-size: 0.8em; font-weight: 500; color: var(--primary-text-color); box-sizing: border-box; }
         .cell.today-cell { outline: 2px solid var(--primary-text-color); outline-offset: -2px; }
@@ -394,12 +422,18 @@ class HabitTrackerCard extends HTMLElement {
     const title = this._title(habit);
     const err = this._error ? `<div class="err">${htEsc(this._error)}</div>` : '';
 
+    const weekly = this._period === 'week';
+    const dayGoal = this._dayGoal;
+    const monday = htAddDays(today, -((today.getDay() + 6) % 7));
+    const thisWeek = htWeek(habit, monday, goal, this._period);
+
     if (cfg.view === 'compact') {
-      const fill = htFill(color, t, goal);
-      const ink = t >= goal ? `;color:${htInk(color)}` : '';
+      const shown = weekly ? thisWeek.total : t;
+      const fill = htFill(color, shown, goal);
+      const ink = shown >= goal ? `;color:${htInk(color)}` : '';
       this.shadowRoot.innerHTML = `${css}
         <ha-card class="ready compact" title="Tap: done. Double tap: year view. Hold: undo.">
-          <div class="box"${fill ? ` style="background:${fill}${ink}"` : ''}>${t}</div>
+          <div class="box"${fill ? ` style="background:${fill}${ink}"` : ''}>${shown}</div>
           <div class="info"><div class="title">${htEsc(title)}</div></div>
         </ha-card>`;
       return;
@@ -409,11 +443,10 @@ class HabitTrackerCard extends HTMLElement {
     let start;
     let span;
     if (month) {
-      const monday = htAddDays(today, -((today.getDay() + 6) % 7));
       start = htAddDays(monday, -28);
       span = 35;
     } else {
-      start = htAddDays(today, -6);
+      start = weekly ? monday : htAddDays(today, -6);
       span = 7;
     }
     let cells = '';
@@ -422,29 +455,41 @@ class HabitTrackerCard extends HTMLElement {
       const d = htAddDays(start, i);
       cells += `<div class="dow">${HT_DAYS[(d.getDay() + 6) % 7][0]}</div>`;
     }
+    if (month) cells += '<div class="dow"></div>';
+    const weekCell = (i) => {
+      if (!month || i % 7 !== 6) return '';
+      const wk = htWeek(habit, htAddDays(start, i - 6), goal, this._period);
+      const wkFill = htWeekFill(color, wk.ratio);
+      const tip = `Week total: ${wk.total}${weekly ? ` of ${goal}` : ''}`;
+      return `<div class="wk" title="${tip}"${
+        wkFill ? ` style="background:${wkFill}${wk.complete ? `;color:${htInk(color)}` : ''}"` : ''
+      }>${wk.complete ? '✓' : ''}</div>`;
+    };
     for (let i = 0; i < span; i++) {
       const d = htAddDays(start, i);
       if (d > today) {
-        cells += '<div class="cell future"></div>';
+        cells += `<div class="cell future"></div>${weekCell(i)}`;
         continue;
       }
       const key = htKey(d);
       const n = this._count(habit, key);
       total += n;
-      const fill = htFill(color, n, goal);
+      const fill = htFill(color, n, dayGoal);
       const cls = `cell${n > 0 ? ' on' : ''}${key === todayKey ? ' today-cell' : ''}`;
       const label = n > 1 || (!month && n > 0) ? n : '';
       const tip = `${HT_DAYS[(d.getDay() + 6) % 7]} ${d.getDate()} ${HT_MONTHS[d.getMonth()]}: ${n}`;
-      cells += `<div class="${cls}" title="${tip}"${fill ? ` style="background:${fill}"` : ''}>${label}</div>`;
+      cells += `<div class="${cls}" title="${tip}"${fill ? ` style="background:${fill}"` : ''}>${label}</div>${weekCell(i)}`;
     }
     const limit = this._limit;
+    const sub = weekly && !month ? `${thisWeek.total} of ${goal} this week` : `${total}× in ${month ? '5 weeks' : '7 days'}`;
+    const line = weekly
+      ? `This week: ${thisWeek.total} of ${goal} · today ${t}`
+      : `Today: ${t}${limit ? ` of ${limit}` : ''}`;
     const full = limit && t >= limit;
     this.shadowRoot.innerHTML = `${css}
       <ha-card class="ready">
-        <div class="head"><div class="title">${htEsc(title)}</div><div class="sub">${total}× in ${
-          month ? '5 weeks' : '7 days'
-        }</div></div>
-        <div class="today">Today: ${t}${limit ? ` of ${limit}` : ''}</div>
+        <div class="head"><div class="title">${htEsc(title)}</div><div class="sub">${sub}</div></div>
+        <div class="today">${line}</div>
         <div class="grid${month ? ' month' : ''}">${cells}</div>
         <div class="actions">
           <button class="done" data-act="done" style="background:${htEsc(color)};color:${htInk(color)}"${
@@ -528,6 +573,8 @@ class HabitTrackerCard extends HTMLElement {
     const todayKey = htKey(today);
     const color = this._color;
     const goal = this._goal;
+    const dayGoal = this._dayGoal;
+    const weekly = this._period === 'week';
     const monday = htAddDays(today, -((today.getDay() + 6) % 7));
     const start = htAddDays(monday, -52 * 7);
     const C = 13;
@@ -560,7 +607,7 @@ class HabitTrackerCard extends HTMLElement {
         labels += `<text x="${LEFT + col * STEP}" y="10" class="lbl">${HT_MONTHS[d.getMonth()]}</text>`;
         lastLabelCol = col;
       }
-      const fill = htFill(color, n, goal);
+      const fill = htFill(color, n, dayGoal);
       const sel = key === this._sel;
       const ring = sel
         ? ' stroke="currentColor" stroke-width="2"'
@@ -574,8 +621,32 @@ class HabitTrackerCard extends HTMLElement {
     for (const r of [0, 2, 4, 6]) {
       labels += `<text x="0" y="${TOP + r * STEP + 10}" class="lbl">${HT_DAYS[r][0]}</text>`;
     }
+    // Extra row under the days: one mark per week, solid when the week met the target.
+    const WY = TOP + 7 * STEP + 6;
+    let weeksDone = 0;
+    let weekRun = 0;
+    let weekBest = 0;
+    for (let col = 0; col < 53; col++) {
+      const m = htAddDays(start, col * 7);
+      if (m > today) break;
+      const wk = htWeek(habit, m, goal, this._period);
+      if (wk.complete) {
+        weeksDone += 1;
+        weekRun += 1;
+        if (weekRun > weekBest) weekBest = weekRun;
+      } else if (htKey(m) !== htKey(monday)) {
+        weekRun = 0;
+      }
+      const wkFill = htWeekFill(color, wk.ratio);
+      rects += `<rect x="${LEFT + col * STEP}" y="${WY}" width="${C}" height="${C}" rx="6.5" ${
+        wkFill ? `fill="${wkFill}"` : 'class="empty"'
+      }><title>Week of ${m.getDate()} ${HT_MONTHS[m.getMonth()]}: ${wk.total}${weekly ? ` of ${goal}` : ''}${
+        wk.complete ? ' (complete)' : ''
+      }</title></rect>`;
+    }
+    labels += `<text x="0" y="${WY + 10}" class="lbl">wk</text>`;
     const w = LEFT + 53 * STEP;
-    const h = TOP + 7 * STEP;
+    const h = WY + STEP;
     const stat = (v, l) => `<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`;
     const selDate = htParse(this._sel || todayKey);
     const selCount = this._count(habit, this._sel || todayKey);
@@ -611,7 +682,11 @@ class HabitTrackerCard extends HTMLElement {
       <div class="backdrop">
         <div class="panel" role="dialog" aria-label="${htEsc(this._title(habit))} year view">
           <div class="top"><div class="title">${htEsc(this._title(habit))} · last 12 months</div><button data-close>Close</button></div>
-          <div class="stats">${stat(total, 'times')}${stat(active, 'active days')}${stat(run, 'current streak')}${stat(best, 'best streak')}</div>
+          <div class="stats">${stat(total, 'times')}${
+            weekly
+              ? `${stat(weeksDone, 'complete weeks')}${stat(weekRun, 'week streak')}${stat(weekBest, 'best week streak')}`
+              : `${stat(active, 'active days')}${stat(run, 'current streak')}${stat(best, 'best streak')}`
+          }</div>
           <div class="scroll"><svg viewBox="0 0 ${w} ${h}" role="img">${labels}${rects}</svg></div>
           <div class="edit">
             <div class="day">${selLabel}</div>
@@ -621,7 +696,7 @@ class HabitTrackerCard extends HTMLElement {
           </div>
           ${err}
           <div class="foot">
-            <div class="hint">Tap a day to correct it.</div>
+            <div class="hint">Tap a day to correct it. The bottom row shows weeks: solid means the week met the target.</div>
             ${admin ? `<button class="del${this._delArmed ? ' armed' : ''}" data-del>${this._delArmed ? 'Tap again to delete this habit and its history' : 'Delete habit'}</button>` : ''}
           </div>
         </div>
@@ -684,13 +759,26 @@ class HabitTrackerCardEditor extends HTMLElement {
         },
       },
       { name: 'goal', selector: { number: { min: 1, max: 50, mode: 'box' } } },
+      {
+        name: 'period',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'day', label: 'per day' },
+              { value: 'week', label: 'per week' },
+            ],
+          },
+        },
+      },
       { name: 'limit', selector: { number: { min: 1, max: 50, mode: 'box' } } },
       { name: 'color', selector: { color_rgb: {} } },
     ];
     const labels = {
       name: 'Habit name',
       view: 'View',
-      goal: 'Times per day for full colour',
+      goal: 'Target (times)',
+      period: 'Target period',
       limit: 'Most times per day (optional)',
       color: 'Colour',
     };
@@ -699,7 +787,7 @@ class HabitTrackerCardEditor extends HTMLElement {
       ev.stopPropagation();
       const v = ev.detail.value || {};
       const next = { ...this._config };
-      for (const k of ['name', 'view', 'goal', 'limit', 'color']) {
+      for (const k of ['name', 'view', 'goal', 'period', 'limit', 'color']) {
         if (v[k] === undefined || v[k] === '' || v[k] === null) delete next[k];
         else next[k] = v[k];
       }
@@ -726,6 +814,7 @@ class HabitTrackerCardEditor extends HTMLElement {
       name: c.name,
       view: c.view || 'week',
       goal: c.goal || 1,
+      period: c.period === 'week' ? 'week' : 'day',
       limit: c.limit,
       color: htRgb(c.color),
     };

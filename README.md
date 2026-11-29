@@ -41,9 +41,24 @@ later only changes the label; the habit and its history stay.
 | `name`  | Habit name. Creates the habit if it does not exist.           |
 | `habit` | Habit id. Set by the editor when you rename a card.           |
 | `view`  | `compact`, `week` (default) or `month`.                       |
-| `goal`  | Times per day that count as full colour. Default 1.           |
+| `goal`  | Target number of times. Default 1.                            |
+| `period`| `day` (default) or `week`: what the target is counted over.   |
 | `limit` | Most times per day. Presses beyond it are ignored. Optional.  |
 | `color` | Hex colour such as `#2da44e`.                                 |
+
+### Targets
+
+A target is a number of times per day or per week, for example 2 times a day
+or 3 times a week.
+
+- **Per day**: a day's colour deepens as it approaches the target. A week is
+  complete when every day met it.
+- **Per week**: any press fills the day. A week (Monday to Sunday) is complete
+  when its total reaches the target, and the compact view shows the week's
+  total instead of today's.
+
+The month view has a column, and the year view a bottom row, that marks each
+week: solid when complete, faint for partial progress.
 
 ### Using the card
 
@@ -89,6 +104,7 @@ The logic tests run without Home Assistant installed:
 ```sh
 python3 tests/test_manager.py
 node tests/card_smoke.js
+node tests/card_targets.js
 ```
 
 They cover counting, limits, storage and the card's logic. They do not replace
