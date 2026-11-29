@@ -22,8 +22,9 @@ adds no helper entities to Home Assistant.
 3. Go to **Settings → Devices & services → Add integration** and pick
    **Habit Tracker**.
 
-The card is served by the integration and loads automatically. There is no
-dashboard resource to add.
+The card is served by the integration and loads automatically. The
+integration adds and updates its own dashboard resource; there is nothing to
+add by hand.
 
 ## Add a habit
 

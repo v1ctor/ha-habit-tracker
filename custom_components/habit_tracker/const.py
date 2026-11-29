@@ -1,7 +1,7 @@
 """Constants for the Habit Tracker integration."""
 
 DOMAIN = "habit_tracker"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 STORAGE_KEY = DOMAIN
 STORAGE_VERSION = 1
