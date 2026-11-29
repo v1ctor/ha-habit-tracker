@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Habit Tracker",
+        "description": "Set up Habit Tracker? Habits are added from the Habit Tracker dashboard card."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Habit Tracker is already set up."
+    }
+  }
+}

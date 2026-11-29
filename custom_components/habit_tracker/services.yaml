@@ -1,0 +1,118 @@
+done:
+  name: Mark habit done
+  description: Add to a habit's count for a day.
+  fields:
+    habit:
+      name: Habit
+      description: Habit name or id.
+      required: true
+      example: Reading
+      selector:
+        text:
+    date:
+      name: Date
+      description: Day to add to. Defaults to today.
+      selector:
+        date:
+    count:
+      name: Count
+      description: How many to add. Defaults to 1.
+      selector:
+        number:
+          min: 1
+          max: 999
+          mode: box
+    limit:
+      name: Daily limit
+      description: Never raise the day's count above this number.
+      selector:
+        number:
+          min: 1
+          max: 999
+          mode: box
+undo:
+  name: Undo habit
+  description: Take away from a habit's count for a day, stopping at zero.
+  fields:
+    habit:
+      name: Habit
+      description: Habit name or id.
+      required: true
+      example: Reading
+      selector:
+        text:
+    date:
+      name: Date
+      description: Day to take away from. Defaults to today.
+      selector:
+        date:
+    count:
+      name: Count
+      description: How many to take away. Defaults to 1.
+      selector:
+        number:
+          min: 1
+          max: 999
+          mode: box
+set_count:
+  name: Set habit count
+  description: Set a habit's count for a day outright. Use it to correct past days.
+  fields:
+    habit:
+      name: Habit
+      description: Habit name or id.
+      required: true
+      example: Reading
+      selector:
+        text:
+    date:
+      name: Date
+      description: Day to set. Defaults to today.
+      selector:
+        date:
+    count:
+      name: Count
+      description: The new count for that day.
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 999
+          mode: box
+add_habit:
+  name: Add habit
+  description: Create a habit. Does nothing if a habit with this name exists.
+  fields:
+    name:
+      name: Name
+      description: Name of the habit.
+      required: true
+      example: Reading
+      selector:
+        text:
+rename_habit:
+  name: Rename habit
+  description: Change a habit's name. Its history is kept.
+  fields:
+    habit:
+      name: Habit
+      description: Current habit name or id.
+      required: true
+      selector:
+        text:
+    name:
+      name: New name
+      description: The new name.
+      required: true
+      selector:
+        text:
+delete_habit:
+  name: Delete habit
+  description: Delete a habit and all of its history.
+  fields:
+    habit:
+      name: Habit
+      description: Habit name or id.
+      required: true
+      selector:
+        text:
